@@ -1,0 +1,8 @@
+# ライセンス
+
+このリポジトリには、ライセンス条件の異なるパッケージが含まれます。各ファイル先頭の注記と以下に従います。
+
+| パッケージ | ライセンス | 備考 |
+|---|---|---|
+| `usbfs`, `tscheck`, `pcsc`, `iodata` | MIT License（[LICENSES/MIT.txt](LICENSES/MIT.txt)） | Copyright (c) 2026 waya0125 |
+| `multi2`, `bcas`, `b25` | arib25 利用条件（[LICENSES/arib25.txt](LICENSES/arib25.txt)）＋移植部分は MIT | arib25（茂木 和洋 作）の Go 移植 |
