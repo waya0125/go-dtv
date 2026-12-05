@@ -66,6 +66,7 @@ var (
 	ioctlReleaseInterface = ioc(iocRead, 16, unsafe.Sizeof(uint32(0)))
 	ioctlClearHalt        = ioc(iocRead, 21, unsafe.Sizeof(uint32(0)))
 	ioctlSetInterface     = ioc(iocRead, 4, unsafe.Sizeof([2]uint32{}))
+	ioctlSetConfiguration = ioc(iocRead, 5, unsafe.Sizeof(uint32(0)))
 )
 
 const (
@@ -122,19 +123,25 @@ func Find(id ID) ([]string, error) {
 
 // ReadID は機器ファイルの先頭にある機器記述子から ID を読む（開く権限がなくても読める）。
 func ReadID(path string) (ID, error) {
+	id, _, err := ReadDeviceInfo(path)
+	return id, err
+}
+
+// ReadDeviceInfo は機器記述子から ID と bcdDevice を読む。
+func ReadDeviceInfo(path string) (ID, uint16, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return ID{}, err
+		return ID{}, 0, err
 	}
 	defer f.Close()
 	var desc [18]byte
 	if n, err := f.Read(desc[:]); err != nil || n < len(desc) {
-		return ID{}, fmt.Errorf("%s: 機器記述子を読めない", path)
+		return ID{}, 0, fmt.Errorf("%s: 機器記述子を読めない", path)
 	}
 	return ID{
 		Vendor:  uint16(desc[8]) | uint16(desc[9])<<8,
 		Product: uint16(desc[10]) | uint16(desc[11])<<8,
-	}, nil
+	}, uint16(desc[12]) | uint16(desc[13])<<8, nil
 }
 
 // Device は開いた USB 機器。
@@ -179,6 +186,26 @@ func (d *Device) SetInterface(number, alternate uint32) error {
 func (d *Device) ClearHalt(endpoint uint8) error {
 	n := uint32(endpoint)
 	_, err := ioctl(d.fd, ioctlClearHalt, uintptr(unsafe.Pointer(&n)))
+	return err
+}
+
+// SetConfiguration は USB コンフィギュレーションを選択する。
+func (d *Device) SetConfiguration(cfg uint32) error {
+	c := cfg
+	_, err := ioctl(d.fd, ioctlSetConfiguration, uintptr(unsafe.Pointer(&c)))
+	return err
+}
+
+// Release は Claim したインターフェースを解放する。
+func (d *Device) Release(number uint32) error {
+	n := number
+	_, err := ioctl(d.fd, ioctlReleaseInterface, uintptr(unsafe.Pointer(&n)))
+	for i, v := range d.claimed {
+		if v == number {
+			d.claimed = append(d.claimed[:i], d.claimed[i+1:]...)
+			break
+		}
+	}
 	return err
 }
 
